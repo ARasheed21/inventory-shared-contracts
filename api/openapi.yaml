@@ -1,281 +1,94 @@
 openapi: 3.1.0
 info:
-  title: Inventory Management System API
   description: |-
     Backend contract for the Inventory Management System frontend clients.
+
+    All paths are relative to the server address, which ends in /api.
 
     Authentication: obtain a JWT via POST /auth/login or POST /auth/register,
     then send `Authorization: Bearer <accessToken>` on every protected call.
     Refresh tokens are exchanged at POST /auth/refresh.
 
     Real-time updates are delivered over STOMP over WebSocket at /api/ws
-    (see docs/api-contract/asyncapi-ws.md) - they are not part of this
+    (see ws/asyncapi-ws.md in the contracts repository) - they are not part of this
     OpenAPI document.
+  title: Inventory Management System API
   version: 0.1.0
 servers:
-- url: http://localhost
-  description: Generated server url
+- description: Generated server url
+  url: http://localhost:8080/api
 security:
 - bearerAuth: []
 tags:
-- name: Cart
-  description: Shopping-cart endpoints scoped to the authenticated customer
-- name: Inventory
-  description: Inventory query and management endpoints
-- name: Orders
-  description: Order management endpoints
-- name: Authentication
-  description: "Registration, login, token refresh, and current-user endpoints"
-- name: Audit
-  description: Admin audit-history endpoints
+- description: Shopping-cart endpoints scoped to the authenticated customer
+  name: Cart
+- description: Inventory query and management endpoints
+  name: Inventory
+- description: "Registration, login, token refresh, and current-user endpoints"
+  name: Authentication
+- description: Order management endpoints
+  name: Orders
+- description: Admin audit-history endpoints
+  name: Audit
 paths:
-  /api/inventory/products/{id}:
-    put:
-      tags:
-      - Inventory
-      summary: Update product entry
-      description: Updates product details and quantity.
-      operationId: updateProduct
+  /admin/audit/orders/{id}:
+    get:
+      description: Returns the Envers revision history for an order.
+      operationId: orderHistory
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateProductRequest"
-        required: true
       responses:
         "200":
-          description: Product updated
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ProductResponse"
-        "409":
-          description: "The product changed since the given version, or the stock\
-            \ would drop below the reserved units"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /inventory/products/{id}:
-    put:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEntryResponse"
+          description: Audit history returned
+      summary: Order change history
       tags:
-      - Inventory
-      summary: Update product entry
-      description: Updates product details and quantity.
-      operationId: updateProduct_1
+      - Audit
+  /admin/audit/products/{id}:
+    get:
+      description: Returns the Envers revision history for a product.
+      operationId: productHistory
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateProductRequest"
-        required: true
       responses:
         "200":
-          description: Product updated
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ProductResponse"
-        "409":
-          description: "The product changed since the given version, or the stock\
-            \ would drop below the reserved units"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /cart/{itemId}:
-    put:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEntryResponse"
+          description: Audit history returned
+      summary: Product change history
       tags:
-      - Cart
-      summary: Update a cart item
-      description: Updates quantity (and optionally product) of one of the authenticated
-        user's cart items.
-      operationId: updateCartItem
-      parameters:
-      - name: itemId
-        in: path
-        description: Cart item identifier
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateCartItemRequest"
-        required: true
+      - Audit
+  /admin/inventory:
+    get:
+      operationId: inventory
       responses:
         "200":
-          description: Cart item updated
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/CartResponse"
-        "400":
-          description: Validation failed or quantity < 1
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-        "404":
-          description: Cart item not found for this user
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-    delete:
+                type: string
+          description: OK
       tags:
-      - Cart
-      summary: Remove a cart item
-      description: Deletes one of the authenticated user's cart items.
-      operationId: deleteCartItem
-      parameters:
-      - name: itemId
-        in: path
-        description: Cart item identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "204":
-          description: Cart item removed
-        "404":
-          description: Cart item not found for this user
-  /api/cart/{itemId}:
-    put:
-      tags:
-      - Cart
-      summary: Update a cart item
-      description: Updates quantity (and optionally product) of one of the authenticated
-        user's cart items.
-      operationId: updateCartItem_1
-      parameters:
-      - name: itemId
-        in: path
-        description: Cart item identifier
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateCartItemRequest"
-        required: true
-      responses:
-        "200":
-          description: Cart item updated
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-        "400":
-          description: Validation failed or quantity < 1
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-        "404":
-          description: Cart item not found for this user
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-    delete:
-      tags:
-      - Cart
-      summary: Remove a cart item
-      description: Deletes one of the authenticated user's cart items.
-      operationId: deleteCartItem_1
-      parameters:
-      - name: itemId
-        in: path
-        description: Cart item identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "204":
-          description: Cart item removed
-        "404":
-          description: Cart item not found for this user
-  /auth/register:
-    post:
-      tags:
-      - Authentication
-      summary: Register a new customer account
-      description: Creates an account with ROLE_CUSTOMER and returns tokens immediately.
-        Passwords must be at least 8 characters and contain a letter and a digit.
-      operationId: register
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RegisterRequest"
-        required: true
-      responses:
-        "201":
-          description: Account created; returns username plus access/refresh tokens
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RegisterResponse"
-        "400":
-          description: "Validation failed (blank fields, bad email, weak password)"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "409":
-          description: Username or email already registered
-          content:
-            '*/*':
-              schema:
-                type: object
-  /auth/refresh:
-    post:
-      tags:
-      - Authentication
-      summary: Exchange a refresh token for a new token pair
-      description: Validates the refresh JWT and issues a new access/refresh token
-        pair for its subject.
-      operationId: refresh
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RefreshRequest"
-        required: true
-      responses:
-        "200":
-          description: New tokens issued
-          content:
-            '*/*':
-              schema:
-                type: object
-        "401":
-          description: Invalid or expired refresh token
-          content:
-            '*/*':
-              schema:
-                type: object
+      - admin-inventory-controller
   /auth/login:
     post:
-      tags:
-      - Authentication
-      summary: Login with username and password
       description: "Returns JWT access + refresh tokens. Rate limited per username:\
         \ after security.login.max-attempts failures within the window, requests return\
         \ 429 until it expires."
@@ -288,349 +101,372 @@ paths:
         required: true
       responses:
         "200":
+          content:
+            '*/*':
+              schema:
+                type: object
           description: Authenticated; returns AuthResponse
-          content:
-            '*/*':
-              schema:
-                type: object
         "401":
+          content:
+            '*/*':
+              schema:
+                type: object
           description: Invalid username or password
-          content:
-            '*/*':
-              schema:
-                type: object
         "429":
-          description: Too many failed attempts; account temporarily locked
           content:
             '*/*':
               schema:
                 type: object
-  /api/orders/{id}/ship:
-    post:
+          description: Too many failed attempts; account temporarily locked
+      summary: Login with username and password
       tags:
-      - Orders
-      summary: Ship a paid order
-      description: Transitions a paid order to the shipped state.
-      operationId: shipOrder
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order shipped
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-  /orders/{id}/ship:
-    post:
-      tags:
-      - Orders
-      summary: Ship a paid order
-      description: Transitions a paid order to the shipped state.
-      operationId: shipOrder_1
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order shipped
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-  /api/orders/{id}/payment:
-    post:
-      tags:
-      - Orders
-      summary: Process payment for an order
-      description: Transitions a pending order to a paid state and takes its units
-        out of stock.
-      operationId: processPayment
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Payment processed
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "409":
-          description: "The reservation expired, the order is not pending, or the\
-            \ payment kept colliding with other changes and can be sent again. The\
-            \ message says which"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "404":
-          description: No such order for this user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /orders/{id}/payment:
-    post:
-      tags:
-      - Orders
-      summary: Process payment for an order
-      description: Transitions a pending order to a paid state and takes its units
-        out of stock.
-      operationId: processPayment_1
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Payment processed
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "409":
-          description: "The reservation expired, the order is not pending, or the\
-            \ payment kept colliding with other changes and can be sent again. The\
-            \ message says which"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "404":
-          description: No such order for this user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /orders/{id}/notify-user/{username}:
-    post:
-      tags:
-      - Orders
-      operationId: notifyUser
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: username
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-  /api/orders/{id}/notify-user/{username}:
-    post:
-      tags:
-      - Orders
-      operationId: notifyUser_1
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: username
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-  /api/orders/{id}/notify-test:
-    post:
-      tags:
-      - Orders
-      operationId: notifyTest
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-  /orders/{id}/notify-test:
-    post:
-      tags:
-      - Orders
-      operationId: notifyTest_1
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-  /api/orders/{id}/deliver:
-    post:
-      tags:
-      - Orders
-      summary: Deliver a shipped order
-      description: Transitions a shipped order to the delivered state.
-      operationId: deliverOrder
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order delivered
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-  /orders/{id}/deliver:
-    post:
-      tags:
-      - Orders
-      summary: Deliver a shipped order
-      description: Transitions a shipped order to the delivered state.
-      operationId: deliverOrder_1
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order delivered
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-  /orders/{id}/cancel:
-    post:
-      tags:
-      - Orders
-      summary: Cancel an order
-      description: Cancels an order when allowed by the domain lifecycle and makes
-        its units available again.
-      operationId: cancelOrder
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order cancelled
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "409":
-          description: "The order is not pending, or the request kept colliding with\
-            \ other changes and can be sent again. The message says which"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "404":
-          description: No such order for this user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /api/orders/{id}/cancel:
-    post:
-      tags:
-      - Orders
-      summary: Cancel an order
-      description: Cancels an order when allowed by the domain lifecycle and makes
-        its units available again.
-      operationId: cancelOrder_1
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order cancelled
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "409":
-          description: "The order is not pending, or the request kept colliding with\
-            \ other changes and can be sent again. The message says which"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "404":
-          description: No such order for this user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /orders:
+      - Authentication
+  /auth/me:
     get:
+      description: "Resolves the authenticated principal and returns id, username,\
+        \ email, and ROLE_-prefixed roles."
+      operationId: me
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Profile of the authenticated user
+        "401":
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+          description: No valid bearer token
+      summary: Get the current user's profile
       tags:
-      - Orders
-      summary: List orders
-      description: "Lists orders for a customer, optionally filtered by status. Non-admin\
-        \ callers are always scoped to their own orders."
-      operationId: listOrders
+      - Authentication
+  /auth/refresh:
+    post:
+      description: Validates the refresh JWT and issues a new access/refresh token
+        pair for its subject.
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: object
+          description: New tokens issued
+        "401":
+          content:
+            '*/*':
+              schema:
+                type: object
+          description: Invalid or expired refresh token
+      summary: Exchange a refresh token for a new token pair
+      tags:
+      - Authentication
+  /auth/register:
+    post:
+      description: Creates an account with ROLE_CUSTOMER and returns tokens immediately.
+        Passwords must be at least 8 characters and contain a letter and a digit.
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+          description: Account created; returns username plus access/refresh tokens
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "Validation failed (blank fields, bad email, weak password)"
+        "409":
+          content:
+            '*/*':
+              schema:
+                type: object
+          description: Username or email already registered
+      summary: Register a new customer account
+      tags:
+      - Authentication
+  /cart:
+    get:
+      description: Returns all cart items owned by the authenticated user.
+      operationId: getCart
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CartResponse"
+          description: Cart items returned (possibly empty)
+      summary: List cart items
+      tags:
+      - Cart
+    post:
+      description: Creates a new cart item for the authenticated user.
+      operationId: addCartItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartItemRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+          description: Cart item created
+        "400":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+          description: "Validation failed (blank productId, quantity < 1, unknown\
+            \ product)"
+      summary: Add an item to the cart
+      tags:
+      - Cart
+  /cart/{itemId}:
+    delete:
+      description: Deletes one of the authenticated user's cart items.
+      operationId: deleteCartItem
       parameters:
-      - name: customerId
-        in: query
-        description: Optional customer identifier (admin only)
-        required: false
+      - description: Cart item identifier
+        in: path
+        name: itemId
+        required: true
         schema:
           type: string
-      - name: status
+      responses:
+        "204":
+          description: Cart item removed
+        "404":
+          description: Cart item not found for this user
+      summary: Remove a cart item
+      tags:
+      - Cart
+    put:
+      description: Updates quantity (and optionally product) of one of the authenticated
+        user's cart items.
+      operationId: updateCartItem
+      parameters:
+      - description: Cart item identifier
+        in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCartItemRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+          description: Cart item updated
+        "400":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+          description: Validation failed or quantity < 1
+        "404":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+          description: Cart item not found for this user
+      summary: Update a cart item
+      tags:
+      - Cart
+  /fulfillment/orders:
+    get:
+      description: Lists PAID/SHIPPED/DELIVERED orders across all customers for warehouse
+        processing.
+      operationId: fulfillmentQueue
+      parameters:
+      - description: "Optional status filter (PAID, SHIPPED, DELIVERED)"
         in: query
-        description: Optional status filter
+        name: status
         required: false
         schema:
           type: string
       responses:
         "200":
-          description: Orders listed
           content:
             '*/*':
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/OrderResponse"
-    post:
+          description: Fulfillment queue returned
+      summary: Fulfillment queue
       tags:
       - Orders
-      summary: Create a new order
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      tags:
+      - health-controller
+  /info:
+    get:
+      operationId: apiInfo
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      tags:
+      - api-info-controller
+  /inventory:
+    get:
+      description: Returns the first available inventory snapshot from the application
+        query handler.
+      operationId: getInventory
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryResponse"
+          description: Inventory returned
+      summary: List inventory
+      tags:
+      - Inventory
+  /inventory/products:
+    post:
+      description: Creates a product record and stores its initial stock level.
+      operationId: createProduct
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+          description: Product created
+      summary: Create product entry
+      tags:
+      - Inventory
+  /inventory/products/{id}:
+    put:
+      description: Updates product details and quantity.
+      operationId: updateProduct
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+          description: Product updated
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "The product changed since the given version, or the stock\
+            \ would drop below the reserved units"
+      summary: Update product entry
+      tags:
+      - Inventory
+  /inventory/reserved:
+    get:
+      description: Returns per-product stock with quantities reserved by pending orders.
+      operationId: getReservedInventory
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReservedInventoryItem"
+          description: Reserved inventory returned
+      summary: Reserved inventory report
+      tags:
+      - Inventory
+  /orders:
+    get:
+      description: "Lists orders for a customer, optionally filtered by status. Non-admin\
+        \ callers are always scoped to their own orders."
+      operationId: listOrders
+      parameters:
+      - description: Optional customer identifier (admin only)
+        in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+      - description: Optional status filter
+        in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderResponse"
+          description: Orders listed
+      summary: List orders
+      tags:
+      - Orders
+    post:
       description: "Creates a pending order and reserves its units for 15 minutes.\
         \ All lines are reserved, or none."
       operationId: createOrder
@@ -642,731 +478,303 @@ paths:
         required: true
       responses:
         "201":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
           description: Order created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
         "400":
-          description: Invalid request body or unknown product
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/OrderResponse"
+          description: Invalid request body or unknown product
         "409":
-          description: "Not enough stock available, or the order kept colliding with\
-            \ other changes and can be sent again"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-  /api/orders:
-    get:
-      tags:
-      - Orders
-      summary: List orders
-      description: "Lists orders for a customer, optionally filtered by status. Non-admin\
-        \ callers are always scoped to their own orders."
-      operationId: listOrders_1
-      parameters:
-      - name: customerId
-        in: query
-        description: Optional customer identifier (admin only)
-        required: false
-        schema:
-          type: string
-      - name: status
-        in: query
-        description: Optional status filter
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Orders listed
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/OrderResponse"
-    post:
-      tags:
-      - Orders
+          description: "Not enough stock available, or the order kept colliding with\
+            \ other changes and can be sent again"
       summary: Create a new order
-      description: "Creates a pending order and reserves its units for 15 minutes.\
-        \ All lines are reserved, or none."
-      operationId: createOrder_1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateOrderRequest"
-        required: true
-      responses:
-        "201":
-          description: Order created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "400":
-          description: Invalid request body or unknown product
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "409":
-          description: "Not enough stock available, or the order kept colliding with\
-            \ other changes and can be sent again"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /inventory/products:
-    post:
-      tags:
-      - Inventory
-      summary: Create product entry
-      description: Creates a product record and stores its initial stock level.
-      operationId: createProduct
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateProductRequest"
-        required: true
-      responses:
-        "201":
-          description: Product created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductResponse"
-  /api/inventory/products:
-    post:
-      tags:
-      - Inventory
-      summary: Create product entry
-      description: Creates a product record and stores its initial stock level.
-      operationId: createProduct_1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateProductRequest"
-        required: true
-      responses:
-        "201":
-          description: Product created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductResponse"
-  /api/cart:
-    get:
-      tags:
-      - Cart
-      summary: List cart items
-      description: Returns all cart items owned by the authenticated user.
-      operationId: getCart
-      responses:
-        "200":
-          description: Cart items returned (possibly empty)
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CartResponse"
-    post:
-      tags:
-      - Cart
-      summary: Add an item to the cart
-      description: Creates a new cart item for the authenticated user.
-      operationId: addCartItem
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CartItemRequest"
-        required: true
-      responses:
-        "200":
-          description: Cart item created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-        "400":
-          description: "Validation failed (blank productId, quantity < 1, unknown\
-            \ product)"
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-  /cart:
-    get:
-      tags:
-      - Cart
-      summary: List cart items
-      description: Returns all cart items owned by the authenticated user.
-      operationId: getCart_1
-      responses:
-        "200":
-          description: Cart items returned (possibly empty)
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CartResponse"
-    post:
-      tags:
-      - Cart
-      summary: Add an item to the cart
-      description: Creates a new cart item for the authenticated user.
-      operationId: addCartItem_1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CartItemRequest"
-        required: true
-      responses:
-        "200":
-          description: Cart item created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-        "400":
-          description: "Validation failed (blank productId, quantity < 1, unknown\
-            \ product)"
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CartResponse"
-  /health:
-    get:
-      tags:
-      - health-controller
-      operationId: health
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: string
-  /auth/me:
-    get:
-      tags:
-      - Authentication
-      summary: Get the current user's profile
-      description: "Resolves the authenticated principal and returns id, username,\
-        \ email, and ROLE_-prefixed roles."
-      operationId: me
-      responses:
-        "200":
-          description: Profile of the authenticated user
-          content:
-            '*/*':
-              schema:
-                type: object
-                additionalProperties: {}
-        "401":
-          description: No valid bearer token
-          content:
-            '*/*':
-              schema:
-                type: object
-                additionalProperties: {}
-  /products/{id}:
-    get:
-      tags:
-      - Inventory
-      summary: Get product details
-      description: Fetches a single product by its identifier.
-      operationId: getProduct
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Product found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductResponse"
-        "404":
-          description: Product not found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductResponse"
-  /api/products/{id}:
-    get:
-      tags:
-      - Inventory
-      summary: Get product details
-      description: Fetches a single product by its identifier.
-      operationId: getProduct_1
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Product found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductResponse"
-        "404":
-          description: Product not found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductResponse"
-  /api/products:
-    get:
-      tags:
-      - Inventory
-      summary: List products
-      description: "Returns a paginated, searchable product catalog page."
-      operationId: listProducts
-      parameters:
-      - name: search
-        in: query
-        description: Free-text search across name and description
-        required: false
-        schema:
-          type: string
-      - name: category
-        in: query
-        description: Exact category filter (case-insensitive)
-        required: false
-        schema:
-          type: string
-      - name: page
-        in: query
-        description: Page number (0-based)
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-      - name: size
-        in: query
-        description: Page size (1-100)
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 20
-      responses:
-        "200":
-          description: Products returned
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductListResponse"
-  /products:
-    get:
-      tags:
-      - Inventory
-      summary: List products
-      description: "Returns a paginated, searchable product catalog page."
-      operationId: listProducts_1
-      parameters:
-      - name: search
-        in: query
-        description: Free-text search across name and description
-        required: false
-        schema:
-          type: string
-      - name: category
-        in: query
-        description: Exact category filter (case-insensitive)
-        required: false
-        schema:
-          type: string
-      - name: page
-        in: query
-        description: Page number (0-based)
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-      - name: size
-        in: query
-        description: Page size (1-100)
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 20
-      responses:
-        "200":
-          description: Products returned
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ProductListResponse"
-  /orders/{id}:
-    get:
       tags:
       - Orders
-      summary: Get one order
-      description: Fetches an order by its identifier.
-      operationId: getOrder
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "404":
-          description: No such order for this user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /api/orders/{id}:
-    get:
-      tags:
-      - Orders
-      summary: Get one order
-      description: Fetches an order by its identifier.
-      operationId: getOrder_1
-      parameters:
-      - name: id
-        in: path
-        description: Unique order identifier
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Order found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderResponse"
-        "404":
-          description: No such order for this user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
   /orders/status/{orderId}:
     get:
-      tags:
-      - Orders
-      summary: Get order status
       description: Returns the current status of an order.
       operationId: getOrderStatus
       parameters:
-      - name: orderId
+      - description: Unique order identifier
         in: path
-        description: Unique order identifier
+        name: orderId
         required: true
         schema:
           type: string
       responses:
         "200":
-          description: Order status returned
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+          description: Order status returned
         "404":
-          description: No such order for this user
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-  /api/orders/status/{orderId}:
-    get:
-      tags:
-      - Orders
+          description: No such order for this user
       summary: Get order status
-      description: Returns the current status of an order.
-      operationId: getOrderStatus_1
+      tags:
+      - Orders
+  /orders/{id}:
+    get:
+      description: Fetches an order by its identifier.
+      operationId: getOrder
       parameters:
-      - name: orderId
+      - description: Unique order identifier
         in: path
-        description: Unique order identifier
+        name: id
         required: true
         schema:
           type: string
       responses:
         "200":
-          description: Order status returned
           content:
             '*/*':
               schema:
-                type: object
-                additionalProperties: {}
+                $ref: "#/components/schemas/OrderResponse"
+          description: Order found
         "404":
-          description: No such order for this user
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-  /api/inventory/reserved:
-    get:
-      tags:
-      - Inventory
-      summary: Reserved inventory report
-      description: Returns per-product stock with quantities reserved by pending orders.
-      operationId: getReservedInventory
-      responses:
-        "200":
-          description: Reserved inventory returned
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ReservedInventoryItem"
-  /inventory/reserved:
-    get:
-      tags:
-      - Inventory
-      summary: Reserved inventory report
-      description: Returns per-product stock with quantities reserved by pending orders.
-      operationId: getReservedInventory_1
-      responses:
-        "200":
-          description: Reserved inventory returned
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ReservedInventoryItem"
-  /inventory:
-    get:
-      tags:
-      - Inventory
-      summary: List inventory
-      description: Returns the first available inventory snapshot from the application
-        query handler.
-      operationId: getInventory
-      responses:
-        "200":
-          description: Inventory returned
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/InventoryResponse"
-  /api/inventory:
-    get:
-      tags:
-      - Inventory
-      summary: List inventory
-      description: Returns the first available inventory snapshot from the application
-        query handler.
-      operationId: getInventory_1
-      responses:
-        "200":
-          description: Inventory returned
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/InventoryResponse"
-  /api/info:
-    get:
-      tags:
-      - api-info-controller
-      operationId: apiInfo
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: string
-  /api/fulfillment/orders:
-    get:
+          description: No such order for this user
+      summary: Get one order
       tags:
       - Orders
-      summary: Fulfillment queue
-      description: Lists PAID/SHIPPED/DELIVERED orders across all customers for warehouse
-        processing.
-      operationId: fulfillmentQueue
+  /orders/{id}/cancel:
+    post:
+      description: Cancels an order when allowed by the domain lifecycle and makes
+        its units available again.
+      operationId: cancelOrder
       parameters:
-      - name: status
-        in: query
-        description: "Optional status filter (PAID, SHIPPED, DELIVERED)"
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Fulfillment queue returned
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/OrderResponse"
-  /fulfillment/orders:
-    get:
-      tags:
-      - Orders
-      summary: Fulfillment queue
-      description: Lists PAID/SHIPPED/DELIVERED orders across all customers for warehouse
-        processing.
-      operationId: fulfillmentQueue_1
-      parameters:
-      - name: status
-        in: query
-        description: "Optional status filter (PAID, SHIPPED, DELIVERED)"
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Fulfillment queue returned
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/OrderResponse"
-  /api/admin/audit/products/{id}:
-    get:
-      tags:
-      - Audit
-      summary: Product change history
-      description: Returns the Envers revision history for a product.
-      operationId: productHistory
-      parameters:
-      - name: id
+      - description: Unique order identifier
         in: path
+        name: id
         required: true
         schema:
           type: string
       responses:
         "200":
-          description: Audit history returned
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/AuditEntryResponse"
-  /api/admin/audit/orders/{id}:
-    get:
+                $ref: "#/components/schemas/OrderResponse"
+          description: Order cancelled
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order for this user
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "The order is not pending, or the request kept colliding with\
+            \ other changes and can be sent again. The message says which"
+      summary: Cancel an order
       tags:
-      - Audit
-      summary: Order change history
-      description: Returns the Envers revision history for an order.
-      operationId: orderHistory
+      - Orders
+  /orders/{id}/deliver:
+    post:
+      description: Transitions a shipped order to the delivered state.
+      operationId: deliverOrder
       parameters:
-      - name: id
+      - description: Unique order identifier
         in: path
+        name: id
         required: true
         schema:
           type: string
       responses:
         "200":
-          description: Audit history returned
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/AuditEntryResponse"
-  /admin/inventory:
-    get:
+                $ref: "#/components/schemas/OrderResponse"
+          description: Order delivered
+      summary: Deliver a shipped order
       tags:
-      - admin-inventory-controller
-      operationId: inventory
+      - Orders
+  /orders/{id}/notify-test:
+    post:
+      operationId: notifyTest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           description: OK
+      tags:
+      - Orders
+  /orders/{id}/notify-user/{username}:
+    post:
+      operationId: notifyUser
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Orders
+  /orders/{id}/payment:
+    post:
+      description: Transitions a pending order to a paid state and takes its units
+        out of stock.
+      operationId: processPayment
+      parameters:
+      - description: Unique order identifier
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
           content:
             '*/*':
               schema:
-                type: string
-components:
-  schemas:
-    UpdateProductRequest:
-      type: object
-      description: Payload used to update an existing product entry
-      properties:
-        name:
+                $ref: "#/components/schemas/OrderResponse"
+          description: Payment processed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order for this user
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "The reservation expired, the order is not pending, or the\
+            \ payment kept colliding with other changes and can be sent again. The\
+            \ message says which"
+      summary: Process payment for an order
+      tags:
+      - Orders
+  /orders/{id}/ship:
+    post:
+      description: Transitions a paid order to the shipped state.
+      operationId: shipOrder
+      parameters:
+      - description: Unique order identifier
+        in: path
+        name: id
+        required: true
+        schema:
           type: string
-          description: Product name
-          example: Desk Lamp
-          minLength: 1
-        description:
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+          description: Order shipped
+      summary: Ship a paid order
+      tags:
+      - Orders
+  /products:
+    get:
+      description: "Returns a paginated, searchable product catalog page."
+      operationId: listProducts
+      parameters:
+      - description: Free-text search across name and description
+        in: query
+        name: search
+        required: false
+        schema:
           type: string
-          description: Product description
-          example: Compact desk lamp
-        price:
+      - description: Exact category filter (case-insensitive)
+        in: query
+        name: category
+        required: false
+        schema:
           type: string
-          description: Product price
-          example: 45.0
-          minLength: 1
-        currency:
-          type: string
-          description: Currency code
-          example: USD
-          minLength: 1
-        quantityInStock:
+      - description: Page number (0-based)
+        in: query
+        name: page
+        required: false
+        schema:
           type: integer
           format: int32
-          description: Inventory quantity on hand
-          example: 25
-          minimum: 0
-        category:
-          type: string
-          description: Product category
-          example: lighting
-        version:
+          default: 0
+      - description: Page size (1-100)
+        in: query
+        name: size
+        required: false
+        schema:
           type: integer
-          format: int64
-          description: "Version of the product this edit is based on. When the product\
-            \ has changed since, the edit is refused with 409. Leave it out to skip\
-            \ the check"
-          example: 3
-      required:
-      - currency
-      - name
-      - price
-      - quantityInStock
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+          description: Products returned
+      summary: List products
+      tags:
+      - Inventory
+  /products/{id}:
+    get:
+      description: Fetches a single product by its identifier.
+      operationId: getProduct
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+          description: Product found
+        "404":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+          description: Product not found
+      summary: Get product details
+      tags:
+      - Inventory
+components:
+  schemas:
     ApiError:
       type: object
       description: Standard error body returned by every non-2xx response
       properties:
-        timestamp:
-          type: string
-          description: ISO-8601 timestamp of when the error occurred
-        status:
-          type: integer
-          format: int32
-          description: HTTP status code
-          example: 404
         error:
           type: string
           description: Short error category
@@ -1378,188 +786,60 @@ components:
           type: string
           description: Request path that produced the error
           example: /api/orders/unknown
-    ProductResponse:
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code
+          example: 404
+        timestamp:
+          type: string
+          description: ISO-8601 timestamp of when the error occurred
+    AuditEntryResponse:
       type: object
-      description: Product payload returned by the REST API
       properties:
-        id:
+        author:
           type: string
-          description: Product identifier
-          example: SKU-001
-        name:
-          type: string
-          description: Product name
-          example: Desk Lamp
-        description:
-          type: string
-          description: Product description
-          example: Compact desk lamp
-        price:
-          type: string
-          description: Unit price
-          example: 45.0
-        currency:
-          type: string
-          description: Currency code
-          example: USD
-        quantityInStock:
-          type: integer
-          format: int32
-          description: "Units on the shelf, including those reserved by unpaid orders"
-          example: 25
-        quantityAvailable:
-          type: integer
-          format: int32
-          description: "Units a customer can still order: on the shelf minus reserved"
-          example: 22
-        category:
-          type: string
-          description: Product category
-          example: lighting
-        version:
+        revision:
           type: integer
           format: int64
-          description: Changes with every update. Send it back when updating the product
-            to detect a stale form
-          example: 3
-    UpdateCartItemRequest:
+        revisionType:
+          type: string
+        snapshot:
+          type: object
+          additionalProperties: {}
+        timestamp:
+          type: integer
+          format: int64
+    CartItemRequest:
       type: object
-      description: Payload used to update a cart item. productId is optional; when
-        omitted the item keeps its current product.
+      description: Payload used to create or update a cart item
       properties:
         productId:
           type: string
-          description: New product id (optional - omit to only change quantity)
+          description: Identifier of the product to add to the cart
           example: product-1
+          minLength: 1
         quantity:
           type: integer
           format: int32
           description: Quantity of the product in the cart
           example: 2
           minimum: 1
+      required:
+      - productId
     CartResponse:
       type: object
       description: Cart item returned to the client
       properties:
-        id:
-          type: string
         customerId:
+          type: string
+        id:
           type: string
         productId:
           type: string
         quantity:
           type: integer
           format: int32
-    RegisterRequest:
-      type: object
-      description: Payload for POST /auth/register. Creates an account with ROLE_CUSTOMER.
-      properties:
-        username:
-          type: string
-          description: Unique username; becomes the order customerId for this user
-          example: alice
-          minLength: 1
-        email:
-          type: string
-          format: email
-          description: Unique email address
-          example: alice@example.com
-          minLength: 1
-        password:
-          type: string
-          description: "Password: minimum 8 characters, must contain at least one\
-            \ letter and one digit"
-          example: s3cret-pass
-          maxLength: 2147483647
-          minLength: 8
-      required:
-      - email
-      - password
-      - username
-    RegisterResponse:
-      type: object
-      description: Returned after successful registration; the account is created
-        and tokens are issued immediately
-      properties:
-        username:
-          type: string
-          description: Username of the created account
-          example: alice
-        accessToken:
-          type: string
-          description: "JWT access token for Authorization: Bearer headers"
-        refreshToken:
-          type: string
-          description: JWT refresh token for POST /auth/refresh
-        expiresIn:
-          type: integer
-          format: int64
-          description: Access token lifetime in seconds
-          example: 900
-    RefreshRequest:
-      type: object
-      description: Body for POST /auth/refresh
-      properties:
-        refreshToken:
-          type: string
-          description: Refresh token previously returned by login/register
-          minLength: 1
-      required:
-      - refreshToken
-    LoginRequest:
-      type: object
-      description: Credentials for POST /auth/login
-      properties:
-        username:
-          type: string
-          description: Username of the account
-          example: customer
-          minLength: 1
-        password:
-          type: string
-          description: Account password
-          example: customer
-          minLength: 1
-      required:
-      - password
-      - username
-    OrderResponse:
-      type: object
-      description: Order payload returned by the REST API
-      properties:
-        id:
-          type: string
-          description: Order identifier
-          example: ord-123
-        customerId:
-          type: string
-          description: Customer identifier
-          example: customer-001
-        status:
-          type: string
-          description: Order lifecycle status
-          example: PENDING
-        totalAmount:
-          type: number
-          description: Order total amount
-          example: 25.0
-        currency:
-          type: string
-          description: Currency code
-          example: USD
-        createdAt:
-          type: string
-          format: date-time
-          description: Order creation timestamp
-        reservedUntil:
-          type: string
-          format: date-time
-          description: Reservation expiry timestamp
-        reservationSecondsRemaining:
-          type: integer
-          format: int64
-          description: Server-computed seconds left before the reservation expires
-            (0 when not pending)
     CreateOrderItemRequest:
       type: object
       description: Order item payload for a product reservation
@@ -1599,24 +879,28 @@ components:
       type: object
       description: Payload used to create a new product entry
       properties:
-        name:
+        category:
           type: string
-          description: Product name
-          example: Desk Lamp
+          description: Product category
+          example: lighting
+        currency:
+          type: string
+          description: Currency code
+          example: USD
           minLength: 1
         description:
           type: string
           description: Product description
           example: Compact desk lamp
+        name:
+          type: string
+          description: Product name
+          example: Desk Lamp
+          minLength: 1
         price:
           type: string
           description: Product price
           example: 45.0
-          minLength: 1
-        currency:
-          type: string
-          description: Currency code
-          example: USD
           minLength: 1
         quantityInStock:
           type: integer
@@ -1624,32 +908,82 @@ components:
           description: Inventory quantity on hand
           example: 25
           minimum: 0
-        category:
-          type: string
-          description: Product category
-          example: lighting
       required:
       - currency
       - name
       - price
       - quantityInStock
-    CartItemRequest:
+    InventoryResponse:
       type: object
-      description: Payload used to create or update a cart item
+      description: Inventory payload returned by the REST API
       properties:
+        name:
+          type: string
+          description: Product name
+          example: Widget
         productId:
           type: string
-          description: Identifier of the product to add to the cart
-          example: product-1
-          minLength: 1
-        quantity:
+          description: Product identifier
+          example: SKU-001
+        quantityInStock:
           type: integer
           format: int32
-          description: Quantity of the product in the cart
-          example: 2
-          minimum: 1
+          description: Current stock quantity
+          example: 25
+    LoginRequest:
+      type: object
+      description: Credentials for POST /auth/login
+      properties:
+        password:
+          type: string
+          description: Account password
+          example: customer
+          minLength: 1
+        username:
+          type: string
+          description: Username of the account
+          example: customer
+          minLength: 1
       required:
-      - productId
+      - password
+      - username
+    OrderResponse:
+      type: object
+      description: Order payload returned by the REST API
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+          description: Order creation timestamp
+        currency:
+          type: string
+          description: Currency code
+          example: USD
+        customerId:
+          type: string
+          description: Customer identifier
+          example: customer-001
+        id:
+          type: string
+          description: Order identifier
+          example: ord-123
+        reservationSecondsRemaining:
+          type: integer
+          format: int64
+          description: Server-computed seconds left before the reservation expires
+            (0 when not pending)
+        reservedUntil:
+          type: string
+          format: date-time
+          description: Reservation expiry timestamp
+        status:
+          type: string
+          description: Order lifecycle status
+          example: PENDING
+        totalAmount:
+          type: number
+          description: Order total amount
+          example: 25.0
     ProductListResponse:
       type: object
       description: Paginated product catalog page
@@ -1659,11 +993,6 @@ components:
           description: Products on this page
           items:
             $ref: "#/components/schemas/ProductResponse"
-        total:
-          type: integer
-          format: int64
-          description: Total number of matching products
-          example: 42
         page:
           type: integer
           format: int32
@@ -1674,58 +1003,190 @@ components:
           format: int32
           description: Page size
           example: 20
-    ReservedInventoryItem:
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching products
+          example: 42
+    ProductResponse:
       type: object
+      description: Product payload returned by the REST API
       properties:
-        productId:
+        category:
           type: string
-        name:
+          description: Product category
+          example: lighting
+        currency:
           type: string
-        quantityInStock:
-          type: integer
-          format: int32
-        quantityReserved:
-          type: integer
-          format: int32
-        quantityAvailable:
-          type: integer
-          format: int32
-    InventoryResponse:
-      type: object
-      description: Inventory payload returned by the REST API
-      properties:
-        productId:
+          description: Currency code
+          example: USD
+        description:
+          type: string
+          description: Product description
+          example: Compact desk lamp
+        id:
           type: string
           description: Product identifier
           example: SKU-001
         name:
           type: string
           description: Product name
-          example: Widget
+          example: Desk Lamp
+        price:
+          type: string
+          description: Unit price
+          example: 45.0
+        quantityAvailable:
+          type: integer
+          format: int32
+          description: "Units a customer can still order: on the shelf minus reserved"
+          example: 22
         quantityInStock:
           type: integer
           format: int32
-          description: Current stock quantity
+          description: "Units on the shelf, including those reserved by unpaid orders"
           example: 25
-    AuditEntryResponse:
+        version:
+          type: integer
+          format: int64
+          description: Changes with every update. Send it back when updating the product
+            to detect a stale form
+          example: 3
+    RefreshRequest:
+      type: object
+      description: Body for POST /auth/refresh
+      properties:
+        refreshToken:
+          type: string
+          description: Refresh token previously returned by login/register
+          minLength: 1
+      required:
+      - refreshToken
+    RegisterRequest:
+      type: object
+      description: Payload for POST /auth/register. Creates an account with ROLE_CUSTOMER.
+      properties:
+        email:
+          type: string
+          format: email
+          description: Unique email address
+          example: alice@example.com
+          minLength: 1
+        password:
+          type: string
+          description: "Password: minimum 8 characters, must contain at least one\
+            \ letter and one digit"
+          example: s3cret-pass
+          maxLength: 2147483647
+          minLength: 8
+        username:
+          type: string
+          description: Unique username; becomes the order customerId for this user
+          example: alice
+          minLength: 1
+      required:
+      - email
+      - password
+      - username
+    RegisterResponse:
+      type: object
+      description: Returned after successful registration; the account is created
+        and tokens are issued immediately
+      properties:
+        accessToken:
+          type: string
+          description: "JWT access token for Authorization: Bearer headers"
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds
+          example: 900
+        refreshToken:
+          type: string
+          description: JWT refresh token for POST /auth/refresh
+        username:
+          type: string
+          description: Username of the created account
+          example: alice
+    ReservedInventoryItem:
       type: object
       properties:
-        revision:
+        name:
+          type: string
+        productId:
+          type: string
+        quantityAvailable:
+          type: integer
+          format: int32
+        quantityInStock:
+          type: integer
+          format: int32
+        quantityReserved:
+          type: integer
+          format: int32
+    UpdateCartItemRequest:
+      type: object
+      description: Payload used to update a cart item. productId is optional; when
+        omitted the item keeps its current product.
+      properties:
+        productId:
+          type: string
+          description: New product id (optional - omit to only change quantity)
+          example: product-1
+        quantity:
+          type: integer
+          format: int32
+          description: Quantity of the product in the cart
+          example: 2
+          minimum: 1
+    UpdateProductRequest:
+      type: object
+      description: Payload used to update an existing product entry
+      properties:
+        category:
+          type: string
+          description: Product category
+          example: lighting
+        currency:
+          type: string
+          description: Currency code
+          example: USD
+          minLength: 1
+        description:
+          type: string
+          description: Product description
+          example: Compact desk lamp
+        name:
+          type: string
+          description: Product name
+          example: Desk Lamp
+          minLength: 1
+        price:
+          type: string
+          description: Product price
+          example: 45.0
+          minLength: 1
+        quantityInStock:
+          type: integer
+          format: int32
+          description: Inventory quantity on hand
+          example: 25
+          minimum: 0
+        version:
           type: integer
           format: int64
-        timestamp:
-          type: integer
-          format: int64
-        author:
-          type: string
-        revisionType:
-          type: string
-        snapshot:
-          type: object
-          additionalProperties: {}
+          description: "Version of the product this edit is based on. When the product\
+            \ has changed since, the edit is refused with 409. Leave it out to skip\
+            \ the check"
+          example: 3
+      required:
+      - currency
+      - name
+      - price
+      - quantityInStock
   securitySchemes:
     bearerAuth:
-      type: http
+      bearerFormat: JWT
       name: bearerAuth
       scheme: bearer
-      bearerFormat: JWT
+      type: http
