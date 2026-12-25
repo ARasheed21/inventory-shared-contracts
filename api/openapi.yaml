@@ -814,6 +814,23 @@ paths:
       summary: List products
       tags:
       - Inventory
+  /products/categories:
+    get:
+      description: "Returns every category that has a product, in alphabetical order\
+        \ and once each, for the category filter of the product list."
+      operationId: listCategories
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
+          description: Categories returned
+      summary: List product categories
+      tags:
+      - Inventory
   /products/{id}:
     get:
       description: Fetches a single product by its identifier.
