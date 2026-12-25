@@ -370,7 +370,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
         "409":
-          description: The reservation expired or the order is not pending
+          description: "The reservation expired, the order is not pending, or the\
+            \ payment kept colliding with other changes and can be sent again. The\
+            \ message says which"
           content:
             application/json:
               schema:
@@ -404,7 +406,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
         "409":
-          description: The reservation expired or the order is not pending
+          description: "The reservation expired, the order is not pending, or the\
+            \ payment kept colliding with other changes and can be sent again. The\
+            \ message says which"
           content:
             application/json:
               schema:
@@ -546,7 +550,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
         "409":
-          description: The order is not pending
+          description: "The order is not pending, or the request kept colliding with\
+            \ other changes and can be sent again. The message says which"
           content:
             application/json:
               schema:
@@ -580,7 +585,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
         "409":
-          description: The order is not pending
+          description: "The order is not pending, or the request kept colliding with\
+            \ other changes and can be sent again. The message says which"
           content:
             application/json:
               schema:
@@ -648,7 +654,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
         "409":
-          description: Not enough stock available
+          description: "Not enough stock available, or the order kept colliding with\
+            \ other changes and can be sent again"
           content:
             application/json:
               schema:
@@ -710,7 +717,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
         "409":
-          description: Not enough stock available
+          description: "Not enough stock available, or the order kept colliding with\
+            \ other changes and can be sent again"
           content:
             application/json:
               schema:
