@@ -33,7 +33,7 @@ token the server answers with an `ERROR` frame and closes the connection.
 | Destination | Audience | Purpose |
 |---|---|---|
 | `/user/queue/orders` | authenticated user (private) | reservation expiry and payment failure for this user's orders |
-| `/topic/orders/{orderId}` | the order's owner, and WAREHOUSE/ADMIN | shipping and delivery of one order |
+| `/topic/orders/{orderId}` | the order's owner, and WAREHOUSE/ADMIN | payment, cancellation, shipping and delivery of one order |
 | `/topic/orders` | WAREHOUSE/ADMIN | reserved for staff dashboards; nothing is published here yet |
 
 Anything else is refused, including wildcards such as `/topic/orders/*`. A refused subscription gets an
@@ -47,14 +47,16 @@ All messages are JSON objects with at least `orderId` and `status`.
 
 | `status` value | When sent | Destination | Extra fields |
 |---|---|---|---|
+| `PAID` | the order is paid | `/topic/orders/{orderId}` | – |
+| `CANCELLED` | the owner or an admin cancels the order | `/topic/orders/{orderId}` | – |
 | `SHIPPED` | warehouse ships the order | `/topic/orders/{orderId}` | – |
 | `DELIVERED` | warehouse marks delivery | `/topic/orders/{orderId}` | – |
 | `RESERVATION_EXPIRED` | timeout job cancels an expired pending order | `/user/queue/orders` | – |
 | `PAYMENT_FAILED` | payment attempt fails (expired reservation or invalid state) | `/user/queue/orders` | `reason` (string) |
 | `USER_UPDATE`, `TEST_UPDATE` | admin notify endpoints (testing only) | either | – |
 
-A successful payment and a cancellation by the user are not pushed. The REST response carries the new
-status.
+Order messages are sent after the change is saved, so a re-fetch shows the new status. A timeout sends only
+`RESERVATION_EXPIRED`, not `CANCELLED`.
 
 Example:
 
