@@ -22,10 +22,10 @@ security:
 tags:
 - description: Shopping-cart endpoints scoped to the authenticated customer
   name: Cart
+- description: "Registration, login, token refresh, logout, and current-user endpoints"
+  name: Authentication
 - description: Inventory query and management endpoints
   name: Inventory
-- description: "Registration, login, token refresh, and current-user endpoints"
-  name: Authentication
 - description: Order management endpoints
   name: Orders
 - description: Admin audit-history endpoints
@@ -102,9 +102,9 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/AuthResponse"
           description: Authenticated; returns AuthResponse
         "401":
           content:
@@ -118,7 +118,33 @@ paths:
               schema:
                 type: object
           description: Too many failed attempts; account temporarily locked
+      security: []
       summary: Login with username and password
+      tags:
+      - Authentication
+  /auth/logout:
+    post:
+      description: "Ends the login that the refresh token belongs to; other devices\
+        \ stay logged in. The app must forget both tokens: an access token still works\
+        \ until it expires, at most 15 minutes."
+      operationId: logout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+        required: true
+      responses:
+        "204":
+          description: "Logged out, also if the token was unknown or expired"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No refresh token sent
+      security: []
+      summary: Log out on this device
       tags:
       - Authentication
   /auth/me:
@@ -146,8 +172,10 @@ paths:
       - Authentication
   /auth/refresh:
     post:
-      description: Validates the refresh JWT and issues a new access/refresh token
-        pair for its subject.
+      description: "A refresh token works once: store the new one from the answer.\
+        \ The previous token is still accepted for 30 seconds, so a refresh whose\
+        \ answer got lost can be repeated. Using an old token after that ends the\
+        \ login, and the user has to log in again."
       operationId: refresh
       requestBody:
         content:
@@ -158,16 +186,18 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/AuthResponse"
           description: New tokens issued
         "401":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
-          description: Invalid or expired refresh token
+                $ref: "#/components/schemas/ApiError"
+          description: "Invalid, expired or already used refresh token, or logged\
+            \ out"
+      security: []
       summary: Exchange a refresh token for a new token pair
       tags:
       - Authentication
@@ -201,6 +231,7 @@ paths:
               schema:
                 type: object
           description: Username or email already registered
+      security: []
       summary: Register a new customer account
       tags:
       - Authentication
@@ -306,8 +337,8 @@ paths:
       - Cart
   /fulfillment/orders:
     get:
-      description: Lists PAID/SHIPPED/DELIVERED orders across all customers for warehouse
-        processing.
+      description: "One page of the PAID and SHIPPED orders of all customers, oldest\
+        \ first. DELIVERED orders are listed only with that status filter."
       operationId: fulfillmentQueue
       parameters:
       - description: "Optional status filter (PAID, SHIPPED, DELIVERED)"
@@ -316,15 +347,35 @@ paths:
         required: false
         schema:
           type: string
+      - description: Page number (0-based)
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: Page size (1-100)
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
       responses:
         "200":
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/OrderResponse"
+                $ref: "#/components/schemas/OrderListResponse"
           description: Fulfillment queue returned
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Unknown status
       summary: Fulfillment queue
       tags:
       - Orders
@@ -438,8 +489,8 @@ paths:
       - Inventory
   /orders:
     get:
-      description: "Lists orders for a customer, optionally filtered by status. Non-admin\
-        \ callers are always scoped to their own orders."
+      description: "One page of orders, newest first, optionally filtered by status.\
+        \ Non-admin callers are always scoped to their own orders."
       operationId: listOrders
       parameters:
       - description: Optional customer identifier (admin only)
@@ -454,15 +505,35 @@ paths:
         required: false
         schema:
           type: string
+      - description: Page number (0-based)
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: Page size (1-100)
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
       responses:
         "200":
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/OrderResponse"
+                $ref: "#/components/schemas/OrderListResponse"
           description: Orders listed
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Unknown status
       summary: List orders
       tags:
       - Orders
@@ -810,6 +881,22 @@ components:
         timestamp:
           type: integer
           format: int64
+    AuthResponse:
+      type: object
+      description: JWT token pair returned by login and refresh flows
+      properties:
+        accessToken:
+          type: string
+          description: "JWT access token; send as Authorization: Bearer <accessToken>"
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds
+          example: 900
+        refreshToken:
+          type: string
+          description: "JWT refresh token; works once with POST /auth/refresh, and\
+            \ ends the login with POST /auth/logout"
     CartItemRequest:
       type: object
       description: Payload used to create or update a cart item
@@ -872,9 +959,13 @@ components:
           items:
             $ref: "#/components/schemas/CreateOrderItemRequest"
           minItems: 1
+        shippingAddress:
+          $ref: "#/components/schemas/ShippingAddress"
+          description: Where to deliver the order
       required:
       - customerId
       - items
+      - shippingAddress
     CreateProductRequest:
       type: object
       description: Payload used to create a new product entry
@@ -947,6 +1038,55 @@ components:
       required:
       - password
       - username
+    OrderItemResponse:
+      type: object
+      description: "One line of an order, as it was when the order was placed"
+      properties:
+        productId:
+          type: string
+          description: Product identifier
+          example: SKU-001
+        productName:
+          type: string
+          description: Product name when the order was placed
+          example: Desk lamp
+        quantity:
+          type: integer
+          format: int32
+          description: Ordered quantity
+          example: 2
+        sku:
+          type: string
+          description: Stock keeping unit
+          example: SKU-001
+        unitPrice:
+          type: number
+          description: Price of one unit when the order was placed
+          example: 12.5
+    OrderListResponse:
+      type: object
+      description: One page of orders
+      properties:
+        content:
+          type: array
+          description: Orders on this page
+          items:
+            $ref: "#/components/schemas/OrderResponse"
+        page:
+          type: integer
+          format: int32
+          description: Current page number (0-based)
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Page size
+          example: 20
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching orders
+          example: 42
     OrderResponse:
       type: object
       description: Order payload returned by the REST API
@@ -967,6 +1107,11 @@ components:
           type: string
           description: Order identifier
           example: ord-123
+        items:
+          type: array
+          description: What was ordered
+          items:
+            $ref: "#/components/schemas/OrderItemResponse"
         reservationSecondsRemaining:
           type: integer
           format: int64
@@ -976,6 +1121,9 @@ components:
           type: string
           format: date-time
           description: Reservation expiry timestamp
+        shippingAddress:
+          $ref: "#/components/schemas/ShippingAddress"
+          description: Where the order is delivered
         status:
           type: string
           description: Order lifecycle status
@@ -1054,11 +1202,11 @@ components:
           example: 3
     RefreshRequest:
       type: object
-      description: Body for POST /auth/refresh
+      description: Body for POST /auth/refresh and POST /auth/logout
       properties:
         refreshToken:
           type: string
-          description: Refresh token previously returned by login/register
+          description: "Refresh token previously returned by login, register or refresh"
           minLength: 1
       required:
       - refreshToken
@@ -1124,6 +1272,48 @@ components:
         quantityReserved:
           type: integer
           format: int32
+    ShippingAddress:
+      type: object
+      description: Where an order is delivered
+      properties:
+        city:
+          type: string
+          description: City
+          example: Cairo
+          maxLength: 255
+          minLength: 0
+          pattern: "^[^\\x00-\\x1F\\x7F]*$"
+        country:
+          type: string
+          description: Two-letter country code (ISO 3166-1 alpha-2)
+          example: EG
+          minLength: 1
+          pattern: "^[A-Z]{2}$"
+        postalCode:
+          type: string
+          description: Postal code
+          example: 11511
+          maxLength: 255
+          minLength: 0
+          pattern: "^[^\\x00-\\x1F\\x7F]*$"
+        state:
+          type: string
+          description: "State, province or governorate"
+          example: Cairo Governorate
+          maxLength: 255
+          minLength: 0
+          pattern: "^[^\\x00-\\x1F\\x7F]*$"
+        street:
+          type: string
+          description: Street and house number
+          example: Tahrir Street 1
+          maxLength: 255
+          minLength: 0
+          pattern: "^[^\\x00-\\x1F\\x7F]*$"
+      required:
+      - city
+      - country
+      - street
     UpdateCartItemRequest:
       type: object
       description: Payload used to update a cart item. productId is optional; when
