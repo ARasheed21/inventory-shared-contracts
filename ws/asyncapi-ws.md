@@ -25,28 +25,36 @@ Authorization:Bearer <accessToken>
 \0
 ```
 
-Without the header the TCP/SockJS connection opens, but the session is anonymous: no messages
-are ever delivered to `/user/queue/...` for it.
+The token must be an unexpired **access** token. Refresh tokens are refused. Without a valid access
+token the server answers with an `ERROR` frame and closes the connection.
 
 ## Destinations a client subscribes to
 
 | Destination | Audience | Purpose |
 |---|---|---|
-| `/user/queue/orders` | authenticated user (private) | status changes for this user's orders |
-| `/topic/orders/{orderId}` | anyone subscribed (public broadcast) | live order timeline views |
+| `/user/queue/orders` | authenticated user (private) | reservation expiry and payment failure for this user's orders |
+| `/topic/orders/{orderId}` | the order's owner, and WAREHOUSE/ADMIN | shipping and delivery of one order |
+| `/topic/orders` | WAREHOUSE/ADMIN | reserved for staff dashboards; nothing is published here yet |
+
+Anything else is refused, including wildcards such as `/topic/orders/*`. A refused subscription gets an
+`ERROR` frame and the connection closes.
+
+Clients only receive. A `SEND` frame to any destination is refused in the same way.
 
 ## Server-pushed message payloads (JSON)
 
 All messages are JSON objects with at least `orderId` and `status`.
 
-| `status` value | When sent | Extra fields |
-|---|---|---|
-| `PAID` | order payment succeeds | – |
-| `SHIPPED` | warehouse ships the order | – |
-| `DELIVERED` | warehouse marks delivery | – |
-| `RESERVATION_EXPIRED` | timeout job cancels an expired pending order owned by the connected user | – |
-| `PAYMENT_FAILED` | payment attempt fails (expired reservation or invalid state) | `reason` (string) |
-| `USER_UPDATE` / test payloads | admin notify endpoints (testing only) | – |
+| `status` value | When sent | Destination | Extra fields |
+|---|---|---|---|
+| `SHIPPED` | warehouse ships the order | `/topic/orders/{orderId}` | – |
+| `DELIVERED` | warehouse marks delivery | `/topic/orders/{orderId}` | – |
+| `RESERVATION_EXPIRED` | timeout job cancels an expired pending order | `/user/queue/orders` | – |
+| `PAYMENT_FAILED` | payment attempt fails (expired reservation or invalid state) | `/user/queue/orders` | `reason` (string) |
+| `USER_UPDATE`, `TEST_UPDATE` | admin notify endpoints (testing only) | either | – |
+
+A successful payment and a cancellation by the user are not pushed. The REST response carries the new
+status.
 
 Example:
 
@@ -59,10 +67,11 @@ Example:
 1. Subscribe immediately after CONNECT (before triggering actions) to avoid missing pushes.
 2. Treat pushes as hints: after receiving one, re-fetch the affected resource via REST
    (`GET /api/orders/{id}`) to render authoritative data including
-   `reservationSecondsRemaining`.
+   `reservationSecondsRemaining`. Warehouse staff re-fetch `GET /api/fulfillment/orders` instead, because
+   `GET /api/orders/{id}` answers only the owner and admins.
 3. Reconnect with backoff on socket close; re-send the CONNECT auth header each time.
-4. Tokens expire (default 900s). On reconnect failure with 401/unauthorized frame, refresh via
-   `POST /auth/refresh` before reconnecting.
+4. Tokens expire (default 900s). When a connection is refused with an `ERROR` frame, refresh via
+   `POST /auth/refresh` and reconnect with the new access token.
 
 ## Reference implementation
 
