@@ -28,6 +28,8 @@ tags:
   name: Inventory
 - description: Order management endpoints
   name: Orders
+- description: Which phone receives push messages about orders
+  name: Push messages
 - description: Admin audit-history endpoints
   name: Audit
 - description: "Photos of products: up to 5 per product, each in two sizes"
@@ -374,6 +376,52 @@ paths:
       summary: Update a cart item
       tags:
       - Cart
+  /devices/current:
+    delete:
+      description: "Not needed before a logout, which stops them too."
+      operationId: removeDevice
+      responses:
+        "204":
+          description: "This phone receives no messages, also if it never did"
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not signed in
+      summary: Stop push messages on this phone
+      tags:
+      - Push messages
+    put:
+      description: Sends messages about the customer's orders to this phone until
+        the login ends. Send the installation id after every login and whenever it
+        changes; sending it again changes nothing. A phone belongs to the login that
+        registered it last. The messages are described in push/notifications.md.
+      operationId: registerDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDeviceRequest"
+        required: true
+      responses:
+        "204":
+          description: This phone receives messages
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: The installation id is missing or too long
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "Not signed in, or the login has ended"
+      summary: Receive push messages on this phone
+      tags:
+      - Push messages
   /fulfillment/orders:
     get:
       description: "One page of the PAID and SHIPPED orders of all customers, oldest\
@@ -1565,6 +1613,18 @@ components:
           minLength: 1
       required:
       - refreshToken
+    RegisterDeviceRequest:
+      type: object
+      description: Body for PUT /devices/current
+      properties:
+        installationId:
+          type: string
+          description: "The Firebase installation id of the app on this phone, 1 to\
+            \ 255 characters"
+          maxLength: 255
+          minLength: 1
+      required:
+      - installationId
     RegisterRequest:
       type: object
       description: Payload for POST /auth/register. Creates an account with ROLE_CUSTOMER.
