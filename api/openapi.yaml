@@ -808,6 +808,36 @@ paths:
       summary: Ship a paid order
       tags:
       - Orders
+  /orders/{id}/timeline:
+    get:
+      description: "Every status the order has had and when it got it, oldest first.\
+        \ It starts with PENDING, when the order was placed."
+      operationId: getOrderTimeline
+      parameters:
+      - description: Unique order identifier
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderTimelineEntry"
+          description: Timeline returned
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order for this user
+      summary: Get the timeline of an order
+      tags:
+      - Orders
   /products:
     get:
       description: "Returns a paginated, searchable product catalog page."
@@ -1195,6 +1225,18 @@ components:
           type: number
           description: Order total amount
           example: 25.0
+    OrderTimelineEntry:
+      type: object
+      description: One step in the life of an order
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When it got that status
+        status:
+          type: string
+          description: Status the order got
+          example: PAID
     ProductListResponse:
       type: object
       description: Paginated product catalog page
