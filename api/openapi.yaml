@@ -468,6 +468,33 @@ paths:
       summary: Fulfillment queue
       tags:
       - Orders
+  /fulfillment/orders/{id}:
+    get:
+      description: "Any customer's order that is PAID, SHIPPED or DELIVERED."
+      operationId: fulfillmentOrder
+      parameters:
+      - description: Unique order identifier
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+          description: Order found
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "No such order, or it was never paid"
+      summary: Get one order to fulfill
+      tags:
+      - Orders
   /health:
     get:
       operationId: health
@@ -989,6 +1016,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order delivered
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "The order is not shipped, or it was delivered already"
       summary: Deliver a shipped order
       tags:
       - Orders
@@ -1079,6 +1118,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order shipped
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "The order is not paid, or it was shipped already"
       summary: Ship a paid order
       tags:
       - Orders
