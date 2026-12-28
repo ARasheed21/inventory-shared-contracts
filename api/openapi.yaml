@@ -48,7 +48,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -70,7 +70,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -85,10 +85,10 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            text/plain:
               schema:
                 type: string
-          description: OK
+          description: The caller is an admin
       tags:
       - admin-inventory-controller
   /auth/login:
@@ -112,15 +112,15 @@ paths:
           description: Authenticated; returns AuthResponse
         "401":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ApiError"
           description: Invalid username or password
         "429":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ApiError"
           description: Too many failed attempts; account temporarily locked
       security: []
       summary: Login with username and password
@@ -159,17 +159,15 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
-                additionalProperties: {}
+                $ref: "#/components/schemas/UserProfileResponse"
           description: Profile of the authenticated user
         "401":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
-                additionalProperties: {}
+                $ref: "#/components/schemas/ApiError"
           description: No valid bearer token
       summary: Get the current user's profile
       tags:
@@ -231,9 +229,9 @@ paths:
           description: "Validation failed (blank fields, bad email, weak password)"
         "409":
           content:
-            '*/*':
+            application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ApiError"
           description: Username or email already registered
       security: []
       summary: Register a new customer account
@@ -246,7 +244,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -267,15 +265,15 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/CartResponse"
           description: Cart item created
         "400":
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/CartResponse"
+                $ref: "#/components/schemas/ApiError"
           description: "Validation failed (blank productId, quantity < 1, unknown\
             \ product)"
       summary: Add an item to the cart
@@ -297,7 +295,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order created and cart emptied
@@ -333,6 +331,10 @@ paths:
         "204":
           description: Cart item removed
         "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
           description: Cart item not found for this user
       summary: Remove a cart item
       tags:
@@ -357,21 +359,21 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/CartResponse"
           description: Cart item updated
         "400":
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/CartResponse"
+                $ref: "#/components/schemas/ApiError"
           description: Validation failed or quantity < 1
         "404":
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/CartResponse"
+                $ref: "#/components/schemas/ApiError"
           description: Cart item not found for this user
       summary: Update a cart item
       tags:
@@ -453,7 +455,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderListResponse"
           description: Fulfillment queue returned
@@ -472,10 +474,10 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            text/plain:
               schema:
                 type: string
-          description: OK
+          description: The server runs
       tags:
       - health-controller
   /images/{imageId}/{size}:
@@ -523,10 +525,10 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            text/plain:
               schema:
                 type: string
-          description: OK
+          description: The API is ready
       tags:
       - api-info-controller
   /inventory:
@@ -537,7 +539,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/InventoryResponse"
           description: Inventory returned
@@ -557,7 +559,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductResponse"
           description: Product created
@@ -583,7 +585,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductResponse"
           description: Product updated
@@ -624,7 +626,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductImageResponse"
           description: Photo added
@@ -695,7 +697,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -787,7 +789,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -833,7 +835,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderListResponse"
           description: Orders listed
@@ -859,15 +861,15 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order created
         "400":
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/OrderResponse"
+                $ref: "#/components/schemas/ApiError"
           description: Invalid request body or unknown product
         "409":
           content:
@@ -893,7 +895,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: object
                 additionalProperties: {}
@@ -921,7 +923,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order found
@@ -949,7 +951,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order cancelled
@@ -983,7 +985,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order delivered
@@ -1038,7 +1040,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Payment processed
@@ -1073,7 +1075,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OrderResponse"
           description: Order shipped
@@ -1095,7 +1097,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -1146,7 +1148,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductListResponse"
           description: Products returned
@@ -1161,7 +1163,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -1183,15 +1185,15 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductResponse"
           description: Product found
         "404":
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/ProductResponse"
+                $ref: "#/components/schemas/ApiError"
           description: Product not found
       summary: Get product details
       tags:
@@ -1221,22 +1223,39 @@ components:
         timestamp:
           type: string
           description: ISO-8601 timestamp of when the error occurred
+      required:
+      - error
+      - message
+      - path
+      - status
+      - timestamp
     AuditEntryResponse:
       type: object
       properties:
         author:
           type: string
+          description: "Username of whoever changed it, or system"
         revision:
           type: integer
           format: int64
+          description: "Number of the change, higher is later"
         revisionType:
           type: string
+          description: "Kind of change: ADD, MOD or DEL"
+          example: MOD
         snapshot:
           type: object
           additionalProperties: {}
+          description: The fields as they were after the change
         timestamp:
           type: integer
           format: int64
+          description: "When it changed, in milliseconds since 1970"
+      required:
+      - revision
+      - revisionType
+      - snapshot
+      - timestamp
     AuthResponse:
       type: object
       description: JWT token pair returned by login and refresh flows
@@ -1253,6 +1272,10 @@ components:
           type: string
           description: "JWT refresh token; works once with POST /auth/refresh, and\
             \ ends the login with POST /auth/logout"
+      required:
+      - accessToken
+      - expiresIn
+      - refreshToken
     CartItemRequest:
       type: object
       description: Payload used to create or update a cart item
@@ -1276,13 +1299,25 @@ components:
       properties:
         customerId:
           type: string
+          description: Username of the owner
+          example: customer
         id:
           type: string
+          description: Cart item identifier
         productId:
           type: string
+          description: Product identifier
+          example: SKU-001
         quantity:
           type: integer
           format: int32
+          description: Quantity in the cart
+          example: 2
+      required:
+      - customerId
+      - id
+      - productId
+      - quantity
     CheckoutRequest:
       type: object
       description: Payload used to order everything in the cart
@@ -1386,6 +1421,10 @@ components:
           format: int32
           description: Current stock quantity
           example: 25
+      required:
+      - name
+      - productId
+      - quantityInStock
     LoginRequest:
       type: object
       description: Credentials for POST /auth/login
@@ -1428,6 +1467,12 @@ components:
           type: number
           description: Price of one unit when the order was placed
           example: 12.5
+      required:
+      - productId
+      - productName
+      - quantity
+      - sku
+      - unitPrice
     OrderListResponse:
       type: object
       description: One page of orders
@@ -1452,6 +1497,11 @@ components:
           format: int64
           description: Total number of matching orders
           example: 42
+      required:
+      - content
+      - page
+      - size
+      - total
     OrderResponse:
       type: object
       description: Order payload returned by the REST API
@@ -1497,6 +1547,17 @@ components:
           type: number
           description: Order total amount
           example: 25.0
+      required:
+      - createdAt
+      - currency
+      - customerId
+      - id
+      - items
+      - reservationSecondsRemaining
+      - reservedUntil
+      - shippingAddress
+      - status
+      - totalAmount
     OrderTimelineEntry:
       type: object
       description: One step in the life of an order
@@ -1509,6 +1570,9 @@ components:
           type: string
           description: Status the order got
           example: PAID
+      required:
+      - at
+      - status
     ProductImageResponse:
       type: object
       description: "A product photo in two sizes, both JPEG. An address that starts\
@@ -1529,6 +1593,10 @@ components:
           description: "At most 480 pixels on the longer side, for lists. Needs no\
             \ login. The file behind an address never changes"
           example: /images/0b0f7f0e-6d0f-4a53-9f43-4f1f6f1c2d3e/small
+      required:
+      - id
+      - largeUrl
+      - smallUrl
     ProductListResponse:
       type: object
       description: Paginated product catalog page
@@ -1553,6 +1621,11 @@ components:
           format: int64
           description: Total number of matching products
           example: 42
+      required:
+      - content
+      - page
+      - size
+      - total
     ProductResponse:
       type: object
       description: Product payload returned by the REST API
@@ -1603,6 +1676,15 @@ components:
           description: Changes with every update. Send it back when updating the product
             to detect a stale form
           example: 3
+      required:
+      - currency
+      - id
+      - images
+      - name
+      - price
+      - quantityAvailable
+      - quantityInStock
+      - version
     RefreshRequest:
       type: object
       description: Body for POST /auth/refresh and POST /auth/logout
@@ -1671,6 +1753,11 @@ components:
           type: string
           description: Username of the created account
           example: alice
+      required:
+      - accessToken
+      - expiresIn
+      - refreshToken
+      - username
     ReorderProductImagesRequest:
       type: object
       description: The new display order of a product's photos
@@ -1688,20 +1775,37 @@ components:
       - imageIds
     ReservedInventoryItem:
       type: object
+      description: Stock of a product and how much of it unpaid orders hold
       properties:
         name:
           type: string
+          description: Product name
+          example: Desk Lamp
         productId:
           type: string
+          description: Product identifier
+          example: SKU-001
         quantityAvailable:
           type: integer
           format: int32
+          description: Units a customer can still order
+          example: 22
         quantityInStock:
           type: integer
           format: int32
+          description: "Units on the shelf, including reserved ones"
+          example: 25
         quantityReserved:
           type: integer
           format: int32
+          description: Units reserved by unpaid orders
+          example: 3
+      required:
+      - name
+      - productId
+      - quantityAvailable
+      - quantityInStock
+      - quantityReserved
     ShippingAddress:
       type: object
       description: Where an order is delivered
@@ -1804,6 +1908,34 @@ components:
       - name
       - price
       - quantityInStock
+    UserProfileResponse:
+      type: object
+      description: The account that an access token belongs to
+      properties:
+        email:
+          type: string
+          description: Email address
+          example: warehouse@example.com
+        roles:
+          type: array
+          description: "Roles of the account: ROLE_ADMIN, ROLE_WAREHOUSE or ROLE_CUSTOMER"
+          example:
+          - ROLE_WAREHOUSE
+          items:
+            type: string
+        userId:
+          type: string
+          description: Account identifier
+          example: 0b0f7f0e-6d0f-4a53-9f43-4f1f6f1c2d3e
+        username:
+          type: string
+          description: Username
+          example: warehouse
+      required:
+      - email
+      - roles
+      - userId
+      - username
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT
