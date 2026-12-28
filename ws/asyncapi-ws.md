@@ -28,8 +28,9 @@ Authorization:Bearer <accessToken>
 The token must be an unexpired **access** token. Refresh tokens are refused. Without a valid access
 token the server answers with an `ERROR` frame and closes the connection.
 
-The server sends a heartbeat every 10 seconds and asks for none. A client that sends `heart-beat:0,10000` (or
-another second number above 0) can treat a longer silence as a lost connection.
+The server sends heartbeats and asks for none (`heart-beat:4000,0`). A client that connects with `heart-beat:0,10000`
+hears something at least every 14 seconds, so a silence of 20 seconds means that the connection is lost. In general, a
+heartbeat comes up to 4 seconds later than the client asked for.
 
 ## Destinations a client subscribes to
 
