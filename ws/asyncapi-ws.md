@@ -1,6 +1,6 @@
 # WebSocket / STOMP Contract
 
-Real-time updates are delivered over **STOMP over SockJS** and are intentionally outside the
+Real-time updates are delivered over **STOMP**, over SockJS or a plain WebSocket, and are intentionally outside the
 OpenAPI document (`openapi.yaml`). This file is the authoritative contract for that channel.
 
 ## Endpoint
@@ -9,7 +9,7 @@ OpenAPI document (`openapi.yaml`). This file is the authoritative contract for t
 ws(s)://<host>/api/ws            (SockJS; clients may also connect directly under /api/ws/<server>...)
 ```
 
-- Browser/web: `stompjs` + `sockjs-client`
+- Browser/web: `stompjs` + `sockjs-client`, or `stompjs` alone over a plain WebSocket at `/api/ws/websocket`
 - Flutter/Dart: `stomp_dart_client`
 
 ## CONNECT (authentication)
@@ -28,13 +28,16 @@ Authorization:Bearer <accessToken>
 The token must be an unexpired **access** token. Refresh tokens are refused. Without a valid access
 token the server answers with an `ERROR` frame and closes the connection.
 
+The server sends a heartbeat every 10 seconds and asks for none. A client that sends `heart-beat:0,10000` (or
+another second number above 0) can treat a longer silence as a lost connection.
+
 ## Destinations a client subscribes to
 
 | Destination | Audience | Purpose |
 |---|---|---|
 | `/user/queue/orders` | authenticated user (private) | reservation expiry and payment failure for this user's orders |
 | `/topic/orders/{orderId}` | the order's owner, and WAREHOUSE/ADMIN | payment, cancellation, shipping and delivery of one order |
-| `/topic/orders` | WAREHOUSE/ADMIN | reserved for staff dashboards; nothing is published here yet |
+| `/topic/orders` | WAREHOUSE/ADMIN | the same messages as above, for every order |
 
 Anything else is refused, including wildcards such as `/topic/orders/*`. A refused subscription gets an
 `ERROR` frame and the connection closes.
@@ -47,16 +50,17 @@ All messages are JSON objects with at least `orderId` and `status`.
 
 | `status` value | When sent | Destination | Extra fields |
 |---|---|---|---|
-| `PAID` | the order is paid | `/topic/orders/{orderId}` | – |
-| `CANCELLED` | the owner or an admin cancels the order | `/topic/orders/{orderId}` | – |
-| `SHIPPED` | warehouse ships the order | `/topic/orders/{orderId}` | – |
-| `DELIVERED` | warehouse marks delivery | `/topic/orders/{orderId}` | – |
+| `PAID` | the order is paid | `/topic/orders/{orderId}`, `/topic/orders` | – |
+| `CANCELLED` | the owner or an admin cancels the order | `/topic/orders/{orderId}`, `/topic/orders` | – |
+| `SHIPPED` | warehouse ships the order | `/topic/orders/{orderId}`, `/topic/orders` | – |
+| `DELIVERED` | warehouse marks delivery | `/topic/orders/{orderId}`, `/topic/orders` | – |
 | `RESERVATION_EXPIRED` | timeout job cancels an expired pending order | `/user/queue/orders` | – |
 | `PAYMENT_FAILED` | payment attempt fails (expired reservation or invalid state) | `/user/queue/orders` | `reason` (string) |
-| `USER_UPDATE`, `TEST_UPDATE` | admin notify endpoints (testing only) | either | – |
+| `USER_UPDATE`, `TEST_UPDATE` | admin notify endpoints (testing only) | `USER_UPDATE`: the queue; `TEST_UPDATE`: both topics | – |
 
 Order messages are sent after the change is saved, so a re-fetch shows the new status. A timeout sends only
-`RESERVATION_EXPIRED`, not `CANCELLED`.
+`RESERVATION_EXPIRED`, not `CANCELLED`, so staff hear nothing about it. New orders are not announced before they are
+paid.
 
 Example:
 
@@ -71,6 +75,8 @@ Example:
    (`GET /api/orders/{id}`) to render authoritative data including
    `reservationSecondsRemaining`. Warehouse staff re-fetch `GET /api/fulfillment/orders` instead, because
    `GET /api/orders/{id}` answers only the owner and admins.
+   There is no answer to a subscription, and nothing is sent again after a lost connection. So fetch once more after
+   every CONNECT.
 3. Reconnect with backoff on socket close; re-send the CONNECT auth header each time.
 4. Tokens expire (default 900s). When a connection is refused with an `ERROR` frame, refresh via
    `POST /auth/refresh` and reconnect with the new access token.
