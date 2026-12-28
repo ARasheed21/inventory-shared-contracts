@@ -38,7 +38,7 @@ heartbeat comes up to 4 seconds later than the client asked for.
 |---|---|---|
 | `/user/queue/orders` | authenticated user (private) | reservation expiry and payment failure for this user's orders |
 | `/topic/orders/{orderId}` | the order's owner, and WAREHOUSE/ADMIN | payment, cancellation, shipping and delivery of one order |
-| `/topic/orders` | WAREHOUSE/ADMIN | the same messages as above, for every order |
+| `/topic/orders` | WAREHOUSE/ADMIN | the same messages as above for every order, and new and expired orders |
 
 Anything else is refused, including wildcards such as `/topic/orders/*`. A refused subscription gets an
 `ERROR` frame and the connection closes.
@@ -51,17 +51,19 @@ All messages are JSON objects with at least `orderId` and `status`.
 
 | `status` value | When sent | Destination | Extra fields |
 |---|---|---|---|
+| `PENDING` | a customer places the order | `/topic/orders` | – |
 | `PAID` | the order is paid | `/topic/orders/{orderId}`, `/topic/orders` | – |
 | `CANCELLED` | the owner or an admin cancels the order | `/topic/orders/{orderId}`, `/topic/orders` | – |
+| `CANCELLED` | timeout job cancels an expired pending order | `/topic/orders` | – |
 | `SHIPPED` | warehouse ships the order | `/topic/orders/{orderId}`, `/topic/orders` | – |
 | `DELIVERED` | warehouse marks delivery | `/topic/orders/{orderId}`, `/topic/orders` | – |
 | `RESERVATION_EXPIRED` | timeout job cancels an expired pending order | `/user/queue/orders` | – |
 | `PAYMENT_FAILED` | payment attempt fails (expired reservation or invalid state) | `/user/queue/orders` | `reason` (string) |
 | `USER_UPDATE`, `TEST_UPDATE` | admin notify endpoints (testing only) | `USER_UPDATE`: the queue; `TEST_UPDATE`: both topics | – |
 
-Order messages are sent after the change is saved, so a re-fetch shows the new status. A timeout sends only
-`RESERVATION_EXPIRED`, not `CANCELLED`, so staff hear nothing about it. New orders are not announced before they are
-paid.
+Order messages are sent after the change is saved, so a re-fetch shows the new status. When an order was
+not paid in time, its owner gets `RESERVATION_EXPIRED` on the private queue and the staff get `CANCELLED`. Nothing is
+sent to `/topic/orders/{orderId}` then.
 
 Example:
 

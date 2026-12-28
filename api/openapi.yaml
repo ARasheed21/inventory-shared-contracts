@@ -37,7 +37,7 @@ tags:
 paths:
   /admin/audit/orders/{id}:
     get:
-      description: Returns the Envers revision history for an order.
+      description: "Every change of an order, oldest first."
       operationId: orderHistory
       parameters:
       - in: path
@@ -54,12 +54,19 @@ paths:
                 items:
                   $ref: "#/components/schemas/AuditEntryResponse"
           description: Audit history returned
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order
       summary: Order change history
       tags:
       - Audit
   /admin/audit/products/{id}:
     get:
-      description: Returns the Envers revision history for a product.
+      description: "One page of the changes of a product, newest first. Every order\
+        \ that reserves, buys or releases units adds one."
       operationId: productHistory
       parameters:
       - in: path
@@ -67,15 +74,35 @@ paths:
         required: true
         schema:
           type: string
+      - description: Page number (0-based)
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: Page size (1-100)
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
       responses:
         "200":
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/AuditEntryResponse"
+                $ref: "#/components/schemas/AuditHistoryPage"
           description: Audit history returned
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such product
       summary: Product change history
       tags:
       - Audit
@@ -1286,6 +1313,11 @@ components:
         author:
           type: string
           description: "Username of whoever changed it, or system"
+        previous:
+          type: object
+          additionalProperties: {}
+          description: The fields as they were before the change. Null for the first
+            entry
         revision:
           type: integer
           format: int64
@@ -1307,6 +1339,35 @@ components:
       - revisionType
       - snapshot
       - timestamp
+    AuditHistoryPage:
+      type: object
+      description: One page of the changes of a product
+      properties:
+        content:
+          type: array
+          description: "Changes on this page, newest first"
+          items:
+            $ref: "#/components/schemas/AuditEntryResponse"
+        page:
+          type: integer
+          format: int32
+          description: Current page number (0-based)
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Page size
+          example: 20
+        total:
+          type: integer
+          format: int64
+          description: Total number of changes
+          example: 42
+      required:
+      - content
+      - page
+      - size
+      - total
     AuthResponse:
       type: object
       description: JWT token pair returned by login and refresh flows
