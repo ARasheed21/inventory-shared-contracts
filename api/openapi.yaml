@@ -20,6 +20,8 @@ servers:
 security:
 - bearerAuth: []
 tags:
+- description: Paying for orders through the payment service
+  name: Payments
 - description: Shopping-cart endpoints scoped to the authenticated customer
   name: Cart
 - description: "Registration, login, token refresh, logout, and current-user endpoints"
@@ -1093,8 +1095,9 @@ paths:
       - Orders
   /orders/{id}/payment:
     post:
-      description: Transitions a pending order to a paid state and takes its units
-        out of stock.
+      description: "For development only: marks a pending order as paid and takes\
+        \ its units out of stock. A server that takes real payments refuses it with\
+        \ 409; use /orders/{id}/payment-session there."
       operationId: processPayment
       parameters:
       - description: Unique order identifier
@@ -1121,12 +1124,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-          description: "The reservation expired, the order is not pending, or the\
-            \ payment kept colliding with other changes and can be sent again. The\
-            \ message says which"
-      summary: Process payment for an order
+          description: "The server takes real payments, the reservation expired, the\
+            \ order is not pending, or the payment kept colliding with other changes\
+            \ and can be sent again. The message says which"
+      summary: Pay for an order without money
       tags:
       - Orders
+  /orders/{id}/payment-session:
+    post:
+      description: "Starts a payment over the amount of the order and returns what\
+        \ the app needs to open the checkout. The order becomes PAID only when the\
+        \ payment service confirms it to the server: wait for the update on /topic/orders/{id},\
+        \ or load the order again. Paying can fail and be started again until the\
+        \ reservation expires."
+      operationId: startPayment
+      parameters:
+      - description: Unique order identifier
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentSessionResponse"
+          description: Payment started
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order for this user
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "The order is not pending, its reservation expired, its currency\
+            \ cannot be paid, or its address has no recipientName or phone. The message\
+            \ says which"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "The payment service does not answer. Nothing was paid, and\
+            \ the request can be sent again"
+      summary: Start to pay for an order
+      tags:
+      - Payments
   /orders/{id}/ship:
     post:
       description: Transitions a paid order to the shipped state.
@@ -1190,6 +1239,52 @@ paths:
       summary: Get the timeline of an order
       tags:
       - Orders
+  /payments/paymob/callback:
+    post:
+      description: "For Paymob only, not for apps. Needs no login, because the signature\
+        \ proves who sent the message. The same message can come any number of times.\
+        \ Messages about payments that this server did not start change nothing."
+      operationId: paymobCallback
+      parameters:
+      - description: Paymob's signature of the message
+        in: query
+        name: hmac
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+        description: Paymob's transaction callback
+        required: true
+      responses:
+        "200":
+          description: Message received
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: The message cannot be read
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: The signature is missing or wrong
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: The payment kept colliding with other changes. The message
+            can be sent again
+      security: []
+      summary: Receive a payment result from Paymob
+      tags:
+      - Payments
   /products:
     get:
       description: "Returns a paginated, searchable product catalog page."
@@ -1685,6 +1780,31 @@ components:
       required:
       - at
       - status
+    PaymentSessionResponse:
+      type: object
+      description: What the app needs to open the checkout screen of the payment service
+      properties:
+        clientSecret:
+          type: string
+          description: "Opens the checkout for this payment, once. Start another session\
+            \ to try again"
+          example: egy_csk_test_abc123
+        provider:
+          type: string
+          description: "PAYMOB: open its checkout with the two keys. SIMULATED (development\
+            \ only): there is no checkout, pay with POST /orders/{id}/payment"
+          enum:
+          - PAYMOB
+          - SIMULATED
+          example: PAYMOB
+        publicKey:
+          type: string
+          description: Public key of the shop at the payment service
+          example: egy_pk_test_abc123
+      required:
+      - clientSecret
+      - provider
+      - publicKey
     ProductImageResponse:
       type: object
       description: "A product photo in two sizes, both JPEG. An address that starts\
@@ -1935,6 +2055,12 @@ components:
           example: EG
           minLength: 1
           pattern: "^[A-Z]{2}$"
+        phone:
+          type: string
+          description: Phone number of the recipient. Paying through Paymob needs
+            it. Older orders have none
+          example: "+201001234567"
+          pattern: "^\\+?[0-9]{8,15}$"
         postalCode:
           type: string
           description: Postal code
@@ -1942,6 +2068,14 @@ components:
           maxLength: 255
           minLength: 0
           pattern: "^[^\\x00-\\x1F\\x7F]*$"
+        recipientName:
+          type: string
+          description: Full name of the person who receives the order. Paying through
+            Paymob needs it. Older orders have none
+          example: Mona Ali
+          maxLength: 100
+          minLength: 0
+          pattern: "^(?=.*\\S)[^\\x00-\\x1F\\x7F]*$"
         state:
           type: string
           description: "State, province or governorate"
