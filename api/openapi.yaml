@@ -120,6 +120,37 @@ paths:
           description: The caller is an admin
       tags:
       - admin-inventory-controller
+  /admin/orders/{id}/payments:
+    get:
+      description: "Every time that the customer started to pay, oldest first, with\
+        \ what happened and what became of refunds. Empty when nobody started to pay,\
+        \ or when payments are simulated."
+      operationId: orderPayments
+      parameters:
+      - description: Unique order identifier
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderPaymentResponse"
+          description: Payments listed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: No such order
+      summary: List the payments of an order
+      tags:
+      - Payments
   /auth/login:
     post:
       description: "Returns JWT access + refresh tokens. Rate limited per username:\
@@ -1530,7 +1561,7 @@ components:
       description: Payload used to order everything in the cart
       properties:
         shippingAddress:
-          $ref: "#/components/schemas/ShippingAddress"
+          $ref: "#/components/schemas/ShippingAddressRequest"
           description: Where to deliver the order
       required:
       - shippingAddress
@@ -1567,7 +1598,7 @@ components:
             $ref: "#/components/schemas/CreateOrderItemRequest"
           minItems: 1
         shippingAddress:
-          $ref: "#/components/schemas/ShippingAddress"
+          $ref: "#/components/schemas/ShippingAddressRequest"
           description: Where to deliver the order
       required:
       - customerId
@@ -1709,6 +1740,47 @@ components:
       - page
       - size
       - total
+    OrderPaymentResponse:
+      type: object
+      description: One time that the customer started to pay for an order
+      properties:
+        amount:
+          type: number
+          description: What the customer was asked to pay
+          example: 25.0
+        currency:
+          type: string
+          description: Currency code
+          example: EGP
+        id:
+          type: string
+          description: "Our identifier of the payment. At Paymob, the reference is\
+            \ inv- and this"
+        startedAt:
+          type: string
+          format: date-time
+          description: When the customer started to pay
+        status:
+          type: string
+          description: "STARTED: no money arrived yet. SUCCEEDED: money arrived, which\
+            \ does not mean that it paid for the order. ABANDONED: no money arrived\
+            \ within a day"
+          enum:
+          - STARTED
+          - SUCCEEDED
+          - ABANDONED
+        transactions:
+          type: array
+          description: "Every finished try with a card or wallet, oldest first"
+          items:
+            $ref: "#/components/schemas/PaymentTransactionResponse"
+      required:
+      - amount
+      - currency
+      - id
+      - startedAt
+      - status
+      - transactions
     OrderResponse:
       type: object
       description: Order payload returned by the REST API
@@ -1805,6 +1877,49 @@ components:
       - clientSecret
       - provider
       - publicKey
+    PaymentTransactionResponse:
+      type: object
+      description: "One finished try to pay, for example with one card"
+      properties:
+        amount:
+          type: number
+          description: Amount
+          example: 25.0
+        createdAt:
+          type: string
+          format: date-time
+          description: When the server learned of it
+        currency:
+          type: string
+          description: Currency code
+          example: EGP
+        id:
+          type: string
+          description: "The payment service's own identifier, to find the transaction\
+            \ in its dashboard"
+          example: 192036465
+        refundStatus:
+          type: string
+          description: "NONE: nothing to refund. DUE: paid for nothing, and will be\
+            \ refunded. REQUESTED: the refund was requested but is not confirmed yet.\
+            \ REFUNDED: the customer got it back. STUCK: did not work for a day, so\
+            \ an admin must refund it in the dashboard of the payment service"
+          enum:
+          - NONE
+          - DUE
+          - REQUESTED
+          - REFUNDED
+          - STUCK
+        succeeded:
+          type: boolean
+          description: Whether money arrived
+      required:
+      - amount
+      - createdAt
+      - currency
+      - id
+      - refundStatus
+      - succeeded
     ProductImageResponse:
       type: object
       description: "A product photo in two sizes, both JPEG. An address that starts\
@@ -2046,6 +2161,43 @@ components:
           type: string
           description: City
           example: Cairo
+        country:
+          type: string
+          description: Two-letter country code (ISO 3166-1 alpha-2)
+          example: EG
+        phone:
+          type: string
+          description: Phone number of the recipient. Older orders have none
+          example: "+201001234567"
+        postalCode:
+          type: string
+          description: Postal code
+          example: 11511
+        recipientName:
+          type: string
+          description: Full name of the person who receives the order. Older orders
+            have none
+          example: Mona Ali
+        state:
+          type: string
+          description: "State, province or governorate"
+          example: Cairo Governorate
+        street:
+          type: string
+          description: Street and house number
+          example: Tahrir Street 1
+      required:
+      - city
+      - country
+      - street
+    ShippingAddressRequest:
+      type: object
+      description: Where to deliver an order
+      properties:
+        city:
+          type: string
+          description: City
+          example: Cairo
           maxLength: 255
           minLength: 0
           pattern: "^[^\\x00-\\x1F\\x7F]*$"
@@ -2057,9 +2209,9 @@ components:
           pattern: "^[A-Z]{2}$"
         phone:
           type: string
-          description: Phone number of the recipient. Paying through Paymob needs
-            it. Older orders have none
+          description: Phone number of the recipient
           example: "+201001234567"
+          minLength: 1
           pattern: "^\\+?[0-9]{8,15}$"
         postalCode:
           type: string
@@ -2070,12 +2222,11 @@ components:
           pattern: "^[^\\x00-\\x1F\\x7F]*$"
         recipientName:
           type: string
-          description: Full name of the person who receives the order. Paying through
-            Paymob needs it. Older orders have none
+          description: Full name of the person who receives the order
           example: Mona Ali
           maxLength: 100
           minLength: 0
-          pattern: "^(?=.*\\S)[^\\x00-\\x1F\\x7F]*$"
+          pattern: "^[^\\x00-\\x1F\\x7F]*$"
         state:
           type: string
           description: "State, province or governorate"
@@ -2093,6 +2244,8 @@ components:
       required:
       - city
       - country
+      - phone
+      - recipientName
       - street
     UpdateCartItemRequest:
       type: object
